@@ -67,6 +67,8 @@ import io.github.nonock.eztravel.home.Reading
 import io.github.nonock.eztravel.notifications.Notifier
 import io.github.nonock.eztravel.notifications.Opening
 import io.github.nonock.eztravel.notifications.PushToken
+import io.github.nonock.eztravel.places.Fences
+import io.github.nonock.eztravel.places.PlacesPage
 import io.github.nonock.eztravel.settings.SettingsMenu
 import io.github.nonock.eztravel.settings.SettingsPage
 import io.github.nonock.eztravel.stats.StatsPage
@@ -97,6 +99,8 @@ class MainActivity : ComponentActivity() {
         }
         // The phone looks at the backend by itself during the windows: from now, the next look is set.
         lifecycleScope.launch(Dispatchers.IO) { Watchdog.run(applicationContext, notify = false) }
+        // Home and work, if no longer watched for going out.
+        Fences.again(applicationContext)
         // Light icons in the system bars: the app is always navy.
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -211,6 +215,7 @@ fun App(opening: Opening? = null) {
                 when {
                     opened == SettingsPage.CALENDAR -> CalendarPage(backend, refresh = refresh, onRead = read, onSaved = daysSaved)
                     opened == SettingsPage.USUAL_TRAINS -> UsualTrainSetting(backend, onSaved = { refresh++ })
+                    opened == SettingsPage.PLACES -> PlacesPage()
                     opened == SettingsPage.STATS -> StatsPage(backend, refresh = refresh, onRead = read)
                     opened == SettingsPage.HISTORY -> NotificationHistory(backend, refresh = refresh, onRead = read)
                     settings -> {

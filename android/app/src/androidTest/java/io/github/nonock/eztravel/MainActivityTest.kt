@@ -20,12 +20,14 @@ import androidx.compose.ui.test.swipeDown
 import androidx.core.view.WindowCompat
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import io.github.nonock.eztravel.backend.AppBackend
 import io.github.nonock.eztravel.backend.FakeBackend
 import io.github.nonock.eztravel.notifications.Notifier
 import io.github.nonock.eztravel.calendar.monthTitle
 import io.github.nonock.eztravel.notifications.PushToken
+import io.github.nonock.eztravel.places.Fences
 import io.github.nonock.eztravel.watchdog.Watchdog
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -41,6 +43,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class MainActivityTest {
@@ -48,6 +51,9 @@ class MainActivityTest {
 
     /** The watchdog's next looks, as set: from the launch on. */
     private val looks = CopyOnWriteArrayList<Instant?>()
+
+    /** How many times the circles around home and work were set. */
+    private val circles = AtomicInteger()
 
     @get:Rule(order = 0)
     val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -58,8 +64,17 @@ class MainActivityTest {
         private val original = AppBackend.current
         private val token = PushToken.fetch
         private val alarm = Watchdog.schedule
+        private val watch = Fences.watch
+        private val context = InstrumentationRegistry.getInstrumentation().targetContext
+        private val lost = Fences.isLost(context)
 
         override fun before() {
+            // Never the phone's own circles: lost before the launch, they are set anew with it.
+            Fences.watch = { _, _, done ->
+                circles.incrementAndGet()
+                done(true)
+            }
+            Fences.setLost(context, true)
             AppBackend.current = backend
             // Firebase gives no token without Google's services, as on an emulator.
             PushToken.fetch = { onToken -> onToken("token-from-firebase") }
@@ -70,6 +85,8 @@ class MainActivityTest {
             AppBackend.current = original
             PushToken.fetch = token
             Watchdog.schedule = alarm
+            Fences.watch = watch
+            Fences.setLost(context, lost)
         }
     }
 
@@ -140,7 +157,7 @@ class MainActivityTest {
     @Test
     fun theGearOpensTheCalendarTheUsualTrainsTheStatisticsAndTheHistory() {
         compose.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
-        for (entry in listOf(R.string.nav_calendar, R.string.usual_title, R.string.nav_stats, R.string.nav_history)) {
+        for (entry in listOf(R.string.nav_calendar, R.string.usual_title, R.string.nav_places, R.string.nav_stats, R.string.nav_history)) {
             compose.onNode(hasText(text(entry)) and hasClickAction()).assertIsDisplayed()
         }
         tab(R.string.nav_trip).assertDoesNotExist()
@@ -207,6 +224,14 @@ class MainActivityTest {
         back()
         back()
         compose.waitUntil(timeoutMillis = 5_000) { backend.departuresReads.get() > atLaunch }
+    }
+
+    @Test
+    fun circlesLostAreSetAnewAtLaunchThenByThePlacesPage() {
+        compose.waitUntil(timeoutMillis = 5_000) { circles.get() == 1 }
+        open(R.string.nav_places)
+        compose.onNodeWithText(text(R.string.places_explained)).assertIsDisplayed()
+        compose.waitUntil(timeoutMillis = 5_000) { circles.get() == 2 }
     }
 
     @Test
