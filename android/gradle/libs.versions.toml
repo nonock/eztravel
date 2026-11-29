@@ -14,6 +14,7 @@ googleServices = "4.5.0"
 orgJson = "20260814"
 testRules = "1.7.0"
 fragment = "1.9.1"
+playServicesLocation = "21.4.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -35,6 +36,7 @@ firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.r
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "testRules" }
+play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
 androidx-fragment = { group = "androidx.fragment", name = "fragment", version.ref = "fragment" }
 
 [plugins]
