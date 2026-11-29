@@ -153,6 +153,17 @@ class ExitJobTest {
     }
 
     @Test
+    fun theReminderReplacesATripStartedByAnExit() = runBlocking {
+        AppBackend.current = FakeBackend(status = watching, departures = departures)
+        ExitJob.trip(context, out, now)
+        waitFor("the trip shows") { title() != null }
+        // Gone out early, then the time to leave for the usual train: nothing silences its reminder.
+        SystemClock.sleep(500)
+        LiveTrip.leave(context, reminder, now)
+        waitFor("the reminder shows") { title() == reminder.text(context.resources).title }
+    }
+
+    @Test
     fun withNothingToStartOrNoAnswerNoTripStarts() = runBlocking {
         for (silent in listOf(
             FakeBackend(departures = departures),
