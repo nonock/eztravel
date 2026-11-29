@@ -14,7 +14,7 @@ import java.nio.file.StandardCopyOption
  * phone: never sent to the backend nor logged, and [of] keeps them where
  * Android's backups and transfers to another phone leave them out.
  */
-class Places(private val file: File) {
+class Places(internal val file: File) {
     /** The places set: none from a file that cannot be read. */
     fun all(): Map<Place, Position> = try {
         val kept = JSONObject(file.readText())

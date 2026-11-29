@@ -101,6 +101,9 @@ class TripWidget : AppWidgetProvider() {
             }
         }
 
+        /** Whether the trip kept is under way at [now]. */
+        fun underWay(context: Context, now: Instant): Boolean = saved(context)?.let { next(it, now) } != null
+
         /** The trip kept, or none. */
         fun saved(context: Context): WidgetTrip? {
             val kept = preferences(context)
