@@ -6,7 +6,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Roughly, while the app shows: the ride nearest the phone comes first. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- The watchdog's alarms are lost when the phone restarts: set again then. -->
+    <!-- Going out of home or work, once set in the app: precisely, and with the app closed. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- The watchdog's alarms, and the circles around home and work, are lost when the phone restarts: set again then. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- The watchdog's looks on time, once the user allows it in Android's settings: else up to an hour late. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -51,6 +54,19 @@
         <receiver
             android:name=".notifications.LiveTripReceiver"
             android:exported="false" />
+        <!-- Out of home or work, from Google's services, to this receiver by name only. -->
+        <receiver
+            android:name=".places.PlacesReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name=".places.ExitJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver
             android:name=".watchdog.WatchdogReceiver"
             android:exported="false">

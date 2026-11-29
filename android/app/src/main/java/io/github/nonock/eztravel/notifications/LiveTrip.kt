@@ -95,6 +95,9 @@ object LiveTrip {
         post(context, trip, now, quietly = true)
     }
 
+    /** Whether a trip is under way at [now]: its notification shown, or swiped away with the widget still on it. */
+    fun underWay(context: Context, now: Instant): Boolean = shown(context) != null || TripWidget.underWay(context, now)
+
     /** No trip shown, nor on its way, nor on the widget. */
     fun end(context: Context) {
         NotificationManagerCompat.from(context).cancel(TAG, Notifier.ID)
