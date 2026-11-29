@@ -296,10 +296,17 @@ class FencesTest {
         assertEquals(Access.of(precise, always, Build.VERSION.SDK_INT), access(context))
     }
 
-    /** Google's own services, where there are any: they may refuse, but always answer. */
+    /** Not on an emulator without Google's services. */
+    private fun assumeGooglesServices() = assumeTrue(
+        "no Google services here",
+        runCatching { context.packageManager.getPackageInfo("com.google.android.gms", 0) }.isSuccess,
+    )
+
+    /** Google's own services: they may refuse, but always answer. */
     @Test
     fun googlesOwnServicesAnswerWhereNoPlaceIsSet() {
-        assumeTrue(Places.of(context).all().isEmpty())
+        assumeGooglesServices()
+        assumeTrue("this phone's own circles are left alone", Places.of(context).all().isEmpty())
         val results = CopyOnWriteArrayList<Boolean>()
         // No circle is set, and none of the phone's is there to be taken away.
         watch(context, emptyMap()) { results += it }
@@ -309,6 +316,7 @@ class FencesTest {
 
     @Test
     fun googlesOwnServicesSayWhereThePhoneIsOrNothing() = runBlocking {
+        assumeGooglesServices()
         val here = here(context)
         assertTrue(here == null || here.position.lat in -90.0..90.0 && here.position.lon in -180.0..180.0)
     }

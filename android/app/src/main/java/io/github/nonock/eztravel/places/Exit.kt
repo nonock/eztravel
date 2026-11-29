@@ -20,17 +20,24 @@ enum class Place(val way: Status.Direction) {
 
 /**
  * The phone seen out of [place] by its position [at] that time, right to
- * within [accuracy] meters when known. Android tells it minutes later.
+ * within [accuracy] meters when known. Android looks only now and then, so
+ * this may come minutes after the phone went out, and be told later still.
  */
 data class Exit(val place: Place, val at: Instant, val accuracy: Float?) {
-    /** When the place was left: it takes a while to be [Place.RADIUS] away on foot. */
+    /**
+     * When the place was left, at the latest: less the time to be
+     * [Place.RADIUS] away on foot, but not the time Android took to look,
+     * which nothing tells. A train that could just be caught may be passed
+     * over, so a trip under way is never replaced on this account: on time
+     * for its train, the phone would seem too late for it.
+     */
     private val left: Instant
         get() = at.minus(TO_BE_OUT)
 
     /**
      * The trip to start, told at [now], if its way is the one watched: for the
-     * train picked, if it could be caught when the place was left, or else the
-     * next one that could; not for one gone by now. The usual train does not
+     * train picked, if it could surely be caught, the place left at [left] at
+     * the latest, or else the next one that could; not for one gone by now. The usual train does not
      * come first: whoever leaves at its time is reminded of it already.
      *
      * None while a trip is [underWay], which nothing here may replace, nor from
