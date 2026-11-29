@@ -4,7 +4,7 @@
 
 An Android app that follows one home-to-work commute in the Paris region and notifies you when its lines are disrupted, only on the days and at the hours you travel. Data comes from [PRIM](https://prim.iledefrance-mobilites.fr), the open data portal of Île-de-France Mobilités.
 
-> **Status: milestone 7 done, milestone 8 under way.** Disruption alerts on office days, next departures, cancelled trains and the reminder to leave; a month calendar with school holidays, and the phone checking the backend; backup routes; short notifications, with the whole record in the app; the evening notice of the next day's trouble, the trains of the timetable that never show, the timetable standing in when real time is missing, and the trains of a line running late with no record to tell why. Then the live trip, from the reminder to leave: a train can be picked up to the end of the window, and the reminder stays as an ongoing notification and on a home screen widget until the train leaves, updated by the backend when the train changes. Then statistics: how the trains ran, per way, departure time, weekday and day, the usual trains, and the days each line was disrupted.
+> **Status: milestone 8 done.** Disruption alerts on office days, next departures, cancelled trains and the reminder to leave; a month calendar with school holidays, and the phone checking the backend; backup routes; short notifications, with the whole record in the app; the evening notice of the next day's trouble, the trains of the timetable that never show, the timetable standing in when real time is missing, and the trains of a line running late with no record to tell why. Then the live trip, from the reminder to leave: a train can be picked up to the end of the window, and the reminder stays as an ongoing notification and on a home screen widget until the train leaves, updated by the backend when the train changes. Then statistics: how the trains ran, per way, departure time, weekday and day, the usual trains, and the days each line was disrupted.
 
 ## Why
 
@@ -157,10 +157,10 @@ Push payloads are described in [fixtures/push/README.md](fixtures/push/README.md
    - updates pushed by the backend only when something changes: the late notice with the new time to leave, and quietly, the departure moving or the platform coming;
    - at a terminus PRIM gives the platform only minutes before departure, so it is shown as soon as it is known;
    - a train can be picked further ahead than the next five departures, up to the end of the window.
-8. **Under way.** Statistics, from the days recorded since milestone 3:
-   - done: per way, the trains on time, late and cancelled, and day by day the usual train; trains kept by mistake can be taken out of the journal.
-   - done: per way, the trains on time by departure time, to see which train runs best, and by day of the week; per line, the days told disrupted, from the history of what was sent.
-   - done: a train often late at its time says so among the next departures.
+8. **Done.** Statistics, from the days recorded since milestone 3:
+   - per way, the trains on time, late and cancelled, and day by day the usual train; trains kept by mistake can be taken out of the journal.
+   - per way, the trains on time by departure time, to see which train runs best, and by day of the week; per line, the days told disrupted, from the history of what was sent.
+   - a train often late at its time says so among the next departures.
 
 Later: location in the background, to start the live trip on leaving home or work or on reaching the station (it may add a notification, never silence one); free route planning, several saved commutes.
 
