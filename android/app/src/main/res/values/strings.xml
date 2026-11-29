@@ -240,6 +240,23 @@
         <item quantity="one">%d alert</item>
         <item quantity="other">%d alerts</item>
     </plurals>
+    <string name="nav_places">Places</string>
+    <string name="settings_places_about">Start the trip when you leave home or work</string>
+    <string name="places_explained">When you leave home or work while that way is watched and no trip is under way, the trip starts for the next train you can catch. Android notices a few minutes after you leave.\n\nThe app keeps these places on this phone only: it never sends them, and Android does not back them up. Google’s services on the phone watch for them.</string>
+    <string name="places_home">Home</string>
+    <string name="places_work">Work</string>
+    <string name="places_set">Set</string>
+    <string name="places_unset">Not set</string>
+    <string name="places_here">I’m here</string>
+    <string name="places_locating">Finding where you are…</string>
+    <string name="places_forget">Forget this place: %1$s</string>
+    <string name="places_not_allowed">This needs your precise location. If Android no longer asks, allow it in the app’s settings.</string>
+    <string name="places_not_found">Your location was not found, or is not precise enough. Try again near a window, with location turned on.</string>
+    <string name="places_not_saved">This change could not be saved.</string>
+    <string name="places_always">Allow location all the time</string>
+    <string name="places_always_about">In Permissions, then Location, choose “Allow all the time”: without it, nothing starts</string>
+    <string name="places_watched">The places set are watched.</string>
+    <string name="places_unwatched">The places set could not be watched. Turn location on, then open this page again.</string>
     <string name="settings_on_time">Checks on time</string>
     <string name="settings_on_time_about">Allow “Alarms &amp; reminders”: the phone’s own checks of the server can be up to an hour late without it</string>
     <string name="calendar_holiday">Public holiday</string>

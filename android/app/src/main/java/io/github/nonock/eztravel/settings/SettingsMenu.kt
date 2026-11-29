@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +39,7 @@ import io.github.nonock.eztravel.watchdog.Watchdog
 enum class SettingsPage(@StringRes val label: Int, @StringRes val title: Int, @StringRes val about: Int, val icon: ImageVector) {
     CALENDAR(R.string.nav_calendar, R.string.nav_calendar, R.string.settings_calendar_about, Icons.Outlined.DateRange),
     USUAL_TRAINS(R.string.usual_title, R.string.usual_title, R.string.settings_usual_about, Icons.Outlined.Notifications),
+    PLACES(R.string.nav_places, R.string.nav_places, R.string.settings_places_about, Icons.Outlined.Place),
     STATS(R.string.nav_stats, R.string.stats_title, R.string.settings_stats_about, Icons.Outlined.CheckCircle),
     HISTORY(R.string.nav_history, R.string.history_title, R.string.settings_history_about, Icons.AutoMirrored.Outlined.List),
 }
@@ -67,8 +69,9 @@ fun SettingsMenu(onOpen: (SettingsPage) -> Unit, modifier: Modifier = Modifier) 
     }
 }
 
+/** A row to tap: [label], and [about] it. */
 @Composable
-private fun MenuRow(icon: ImageVector, @StringRes label: Int, @StringRes about: Int, onClick: () -> Unit) {
+internal fun MenuRow(icon: ImageVector, @StringRes label: Int, @StringRes about: Int, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
