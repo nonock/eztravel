@@ -15,6 +15,13 @@
 //! A train cancelled well ahead may never be listed at all. The timetable of
 //! the window is read once, so that a train it gives is missing too when
 //! later trains are listed but never it.
+//!
+//! Where trains start, a train missing says less: during a disruption, the
+//! list drops trains and lists them again minutes before they leave. So it
+//! waits for the end of the line's alert, and, once many departures are gone
+//! at once, whatever the reason given, for the end of the window.
+
+use std::collections::BTreeSet;
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
@@ -116,6 +123,10 @@ pub struct Trains {
     /// lists them again minutes before they leave.
     #[serde(default)]
     origins: Vec<String>,
+    /// Those of them whose list lost so many departures at once in the window
+    /// that a train absent from it says nothing anymore.
+    #[serde(default)]
+    unreliable: Vec<String>,
     /// The trains that ended since this was last taken: whoever keeps them takes them.
     #[serde(skip)]
     pub ended: Vec<Ended>,
@@ -177,6 +188,7 @@ impl Trains {
         }
         self.window = Some(key);
         self.origins.clear();
+        self.unreliable.clear();
     }
 }
 
@@ -203,6 +215,11 @@ pub fn plan(trains: &mut Trains, key: (Date, Direction), scheduled: &[Scheduled]
         });
     }
 }
+
+/// Where trains start, this many departures of a line gone at once mean its
+/// list fails rather than as many cancellations: most come back minutes
+/// before they leave. On other evenings, three at most were gone at once.
+const TOO_MANY: usize = 5;
 
 /// A live train and one of the timetable are the same within this.
 const SAME_TIME: SignedDuration = SignedDuration::from_secs(90);
@@ -365,24 +382,56 @@ pub fn follow(
         {
             followed.missing += 1;
         }
+    }
+    let other_half_leaves = |followed: &Followed| {
+        leaving.iter().any(|(line, aimed, journey)| {
+            *line == followed.train.line
+                && *aimed == followed.train.aimed
+                && *journey != followed.journey
+        })
+    };
+    if notify {
+        // Departures, told or not, that are still to come: the halves of a train are one.
+        let gone_at_once = |line: &str| {
+            let gone: BTreeSet<Timestamp> = trains
+                .followed
+                .iter()
+                .filter(|followed| {
+                    followed.train.line == line
+                        && followed.missing >= CONFIRM
+                        && !followed.said_cancelled
+                        && now < followed.train.expected
+                        && !other_half_leaves(followed)
+                })
+                .map(|followed| followed.train.aimed)
+                .collect();
+            gone.len()
+        };
+        let unreliable: Vec<String> = trains
+            .origins
+            .iter()
+            .filter(|line| !trains.unreliable.contains(line) && gone_at_once(line) >= TOO_MANY)
+            .cloned()
+            .collect();
+        trains.unreliable.extend(unreliable);
+    }
+    for followed in &mut trains.followed {
         // Once it should have left, too late to tell.
         if !notify || followed.notified || now >= followed.train.expected {
             continue;
         }
-        let half = leaving.iter().any(|(line, aimed, journey)| {
-            *line == followed.train.line
-                && *aimed == followed.train.aimed
-                && *journey != followed.journey
-        });
-        if half {
+        if other_half_leaves(followed) {
             continue;
         }
         let why = if followed.said_cancelled {
             Why::Announced
         } else if followed.missing >= CONFIRM {
-            // Where its trains start, the line disrupted: gone for now, maybe back later.
+            // Where its trains start, the line disrupted: gone for now, maybe back
+            // later. Its list failing: not to be told from a cancellation.
             let line = &followed.train.line;
-            if trains.origins.contains(line) && disrupted.contains(line) {
+            if trains.unreliable.contains(line)
+                || trains.origins.contains(line) && disrupted.contains(line)
+            {
                 continue;
             }
             if followed.listed {
@@ -566,6 +615,175 @@ mod tests {
         call["AimedArrivalTime"] = json!(arrival);
         call["ExpectedArrivalTime"] = json!(arrival);
         visit
+    }
+
+    /// Trains starting at the board stop at `times`, each named by its time.
+    fn starting(times: &[&str]) -> Vec<Value> {
+        times
+            .iter()
+            .map(|time| visit(time, time, time, "onTime", 200))
+            .collect()
+    }
+
+    /// The trains leaving at `times`, told cancelled together.
+    fn together_at(times: &[&str]) -> [Notification; 1] {
+        [Notification::TrainsCancelled {
+            trains: times.iter().map(|time| train(time)).collect(),
+        }]
+    }
+
+    #[test]
+    fn where_trains_start_many_gone_at_once_are_not_told_until_the_window_ends() {
+        let mut trains = Trains::default();
+        polls(&mut trains, "05:50", 1, true, || {
+            starting(&["06:30", "06:36", "06:42", "06:48", "06:54", "07:10"])
+        });
+        // Five departures at once.
+        assert_eq!(
+            polls(&mut trains, "05:52", 6, true, || starting(&["07:10"])),
+            []
+        );
+        assert_eq!(trains.unreliable, ["C01740"]);
+        // Most are back, which says nothing; the last one, still gone, stays untold.
+        let back = || starting(&["06:30", "06:36", "06:42", "06:48", "07:10"]);
+        assert_eq!(polls(&mut trains, "06:04", 6, true, back), []);
+        assert_eq!(trains.unreliable, ["C01740"]);
+        // What the operator says is told at once all the same.
+        let said = || {
+            let mut board = starting(&["06:30", "06:36", "06:42", "07:10"]);
+            board.push(visit("06:48", "06:48", "06:48", "cancelled", 200));
+            board
+        };
+        assert_eq!(
+            polls(&mut trains, "06:16", 1, true, said),
+            [Notification::TrainCancelled {
+                train: train("06:48"),
+                why: Why::Announced
+            }]
+        );
+        // Kept across a restart, and from a state saved before it was kept.
+        let saved = serde_json::to_string(&trains).unwrap();
+        assert_eq!(serde_json::from_str::<Trains>(&saved).unwrap(), trains);
+        let older = saved.replace(r#","unreliable":["C01740"]"#, "");
+        assert!(!older.contains("unreliable"));
+        let older: Trains = serde_json::from_str(&older).unwrap();
+        assert!(older.unreliable.is_empty());
+        // The next window starts afresh.
+        let next = (TUESDAY, Direction::Inbound);
+        follow(&mut trains, next, window(), at("06:20"), &[], true, &[]);
+        assert!(trains.unreliable.is_empty());
+    }
+
+    #[test]
+    fn where_trains_start_fewer_gone_at_once_are_told_those_said_cancelled_apart() {
+        let mut trains = Trains::default();
+        let listed = || {
+            let mut board = starting(&["06:30", "06:36", "06:42", "06:48", "07:00", "07:10"]);
+            board.push(visit("06:54", "06:54", "06:54", "cancelled", 200));
+            board
+        };
+        assert_eq!(
+            polls(&mut trains, "05:50", 1, true, listed),
+            [Notification::TrainCancelled {
+                train: train("06:54"),
+                why: Why::Announced
+            }]
+        );
+        // Four gone, and the one said cancelled, which is sure.
+        assert_eq!(
+            polls(&mut trains, "05:52", 4, true, || starting(&[
+                "07:00", "07:10"
+            ])),
+            together_at(&["06:30", "06:36", "06:42", "06:48"])
+        );
+        assert!(trains.unreliable.is_empty());
+        // A fifth with those told still gone: one too many.
+        assert_eq!(
+            polls(&mut trains, "06:00", 5, true, || starting(&["07:10"])),
+            []
+        );
+        assert_eq!(trains.unreliable, ["C01740"]);
+    }
+
+    #[test]
+    fn the_halves_of_a_train_gone_count_as_one_departure_and_as_none_when_one_leaves() {
+        let mut trains = Trains::default();
+        polls(&mut trains, "05:50", 1, true, || {
+            let mut board = starting(&["06:30", "06:36", "06:42", "06:48", "06:54", "07:10"]);
+            board.push(visit("06:30b", "06:30", "06:31", "onTime", 200));
+            board.push(visit("06:54b", "06:54", "06:54", "onTime", 200));
+            board
+        });
+        // Six gone: both halves of the 6:30, and one of the 6:54, whose other half leaves.
+        let left = || {
+            let mut board = starting(&["07:10"]);
+            board.push(visit("06:54b", "06:54", "06:54", "onTime", 200));
+            board
+        };
+        let mut gone: Vec<Train> = ["06:30", "06:36", "06:42", "06:48"].map(train).into();
+        gone.push(Train {
+            expected: at("06:31"),
+            ..train("06:30")
+        });
+        assert_eq!(
+            polls(&mut trains, "05:52", 4, true, left),
+            [Notification::TrainsCancelled { trains: gone }]
+        );
+        assert!(trains.unreliable.is_empty());
+    }
+
+    #[test]
+    fn trains_gone_one_after_the_other_are_told() {
+        let mut trains = Trains::default();
+        let (early, late) = (["06:00", "06:06", "06:12"], ["06:40", "06:46", "06:52"]);
+        polls(&mut trains, "05:46", 1, true, || {
+            [starting(&early), starting(&late), starting(&["07:10"])].concat()
+        });
+        let without_early = || [starting(&late), starting(&["07:10"])].concat();
+        assert_eq!(
+            polls(&mut trains, "05:48", 13, true, without_early),
+            together_at(&early)
+        );
+        // The first three should have left: three gone at once again, not six.
+        assert_eq!(
+            polls(&mut trains, "06:14", 4, true, || starting(&["07:10"])),
+            together_at(&late)
+        );
+        assert!(trains.unreliable.is_empty());
+    }
+
+    #[test]
+    fn many_gone_at_once_are_told_where_trains_only_pass() {
+        let gone = ["06:30", "06:36", "06:42", "06:48", "06:54"];
+        let pass = |times: &[&str]| starting(times).into_iter().map(passing).collect::<Vec<_>>();
+        let mut trains = Trains::default();
+        polls(&mut trains, "05:50", 1, true, || {
+            [pass(&gone), pass(&["07:10"])].concat()
+        });
+        assert_eq!(
+            polls(&mut trains, "05:52", 4, true, || pass(&["07:10"])),
+            together_at(&gone)
+        );
+        assert!(trains.unreliable.is_empty());
+    }
+
+    #[test]
+    fn many_gone_at_once_before_the_window_opens_do_not_count() {
+        let all = ["06:30", "06:36", "06:42", "06:48", "06:54", "07:10"];
+        let mut trains = Trains::default();
+        polls(&mut trains, "05:20", 1, false, || starting(&all));
+        polls(&mut trains, "05:22", 6, false, || starting(&["07:10"]));
+        // All back but one before it opens.
+        let back = || starting(&["06:30", "06:36", "06:42", "06:48", "07:10"]);
+        polls(&mut trains, "05:34", 1, false, back);
+        assert_eq!(
+            polls(&mut trains, "05:46", 1, true, back),
+            [Notification::TrainCancelled {
+                train: train("06:54"),
+                why: Why::Missing
+            }]
+        );
+        assert!(trains.unreliable.is_empty());
     }
 
     #[test]
