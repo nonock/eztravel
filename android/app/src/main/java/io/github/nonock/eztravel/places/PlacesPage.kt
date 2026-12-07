@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -38,6 +39,11 @@ import io.github.nonock.eztravel.backend.Position
 import io.github.nonock.eztravel.settings.MenuRow
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 
 /** A place is set to within this many meters at worst: a circle of [Place.RADIUS] around it still holds it. */
 private const val PRECISE = 50f
@@ -52,13 +58,19 @@ private enum class Trouble(@StringRes val words: Int) {
 /**
  * Home and work, each set where the phone is, or forgotten: going out of them
  * starts the trip. Says whether they are watched, and opens Android's settings
- * while the app may not always know where the phone is.
+ * while the app may not always know where the phone is. Tells the last exit
+ * kept in [log], and what it did.
  */
 @Composable
-fun PlacesPage(modifier: Modifier = Modifier, places: Places = Places.of(LocalContext.current)) {
+fun PlacesPage(
+    modifier: Modifier = Modifier,
+    places: Places = Places.of(LocalContext.current),
+    log: ExitLog = ExitLog.of(LocalContext.current),
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var set by remember { mutableStateOf(places.all().keys) }
+    var last by remember { mutableStateOf(log.last()) }
     var access by remember { mutableStateOf(Fences.access(context)) }
     // Null until Google's services answer.
     var watched by remember { mutableStateOf<Boolean?>(null) }
@@ -69,6 +81,7 @@ fun PlacesPage(modifier: Modifier = Modifier, places: Places = Places.of(LocalCo
 
     fun watch() {
         set = places.all().keys
+        last = log.last()
         access = Fences.access(context)
         watched = null
         Fences.refresh(context, places) { watched = it }
@@ -143,8 +156,44 @@ fun PlacesPage(modifier: Modifier = Modifier, places: Places = Places.of(LocalCo
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
+        last?.let { LastExitLines(it, Modifier.padding(top = 16.dp)) }
     }
 }
+
+/** When [last] was seen and handled, and the trip it started or why none: what a trial needs to know. */
+@Composable
+internal fun LastExitLines(last: LastExit, modifier: Modifier = Modifier, zone: ZoneId = ZoneId.systemDefault()) {
+    val locale = LocalLocale.current.platformLocale
+    val time = { at: Instant -> DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at.atZone(zone)) }
+    val day = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(last.exit.at.atZone(zone))
+    val accuracy = last.exit.accuracy
+    Column(modifier) {
+        Text(stringResource(R.string.places_last_exit), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.places_exit_day, stringResource(last.exit.place.label), day))
+        Text(
+            if (accuracy == null) {
+                stringResource(R.string.places_exit_seen_unsure, time(last.exit.at), time(last.handled))
+            } else {
+                stringResource(R.string.places_exit_seen, time(last.exit.at), accuracy.roundToInt(), time(last.handled))
+            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            last.train?.let { stringResource(R.string.places_exit_started, time(it)) } ?: stringResource(last.why!!.words),
+            color = if (last.train != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+private val Why.words: Int
+    @StringRes get() = when (this) {
+        Why.UNDER_WAY -> R.string.places_why_under_way
+        Why.IMPRECISE -> R.string.places_why_imprecise
+        Why.OLD -> R.string.places_why_old
+        Why.NOT_WATCHED -> R.string.places_why_not_watched
+        Why.NO_TRAIN -> R.string.places_why_no_train
+        Why.NO_ANSWER -> R.string.places_why_no_answer
+    }
 
 private val Place.label: Int
     @StringRes get() = if (this == Place.HOME) R.string.places_home else R.string.places_work

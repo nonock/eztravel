@@ -265,6 +265,17 @@
     <string name="places_always_about">Dans Autorisations, puis Position, choisissez « Toujours autoriser » : sans cela, rien ne démarre</string>
     <string name="places_watched">Les lieux enregistrés sont surveillés.</string>
     <string name="places_unwatched">Les lieux enregistrés n’ont pas pu être surveillés. Activez la localisation, puis rouvrez cette page.</string>
+    <string name="places_last_exit">Dernière sortie</string>
+    <string name="places_exit_day">%1$s, %2$s</string>
+    <string name="places_exit_seen">Sortie vue à %1$s (position à %2$d m près), traitée à %3$s</string>
+    <string name="places_exit_seen_unsure">Sortie vue à %1$s (précision inconnue), traitée à %2$s</string>
+    <string name="places_exit_started">Trajet lancé pour le train de %1$s</string>
+    <string name="places_why_under_way">Rien lancé : un trajet était déjà en cours</string>
+    <string name="places_why_imprecise">Rien lancé : la position n’était pas assez précise</string>
+    <string name="places_why_old">Rien lancé : la position datait de plus de 10 minutes</string>
+    <string name="places_why_not_watched">Rien lancé : ce trajet n’était pas surveillé à ce moment-là</string>
+    <string name="places_why_no_train">Rien lancé : plus aucun train ne pouvait être pris</string>
+    <string name="places_why_no_answer">Rien lancé : le serveur n’a pas répondu</string>
     <string name="settings_on_time">Vérifications à l’heure</string>
     <string name="settings_on_time_about">Autorisez « Alarmes et rappels » : sans cela, le téléphone peut vérifier le serveur jusqu’à une heure en retard</string>
     <string name="calendar_holiday">Férié</string>

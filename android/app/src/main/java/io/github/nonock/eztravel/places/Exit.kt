@@ -18,6 +18,34 @@ enum class Place(val way: Status.Direction) {
     }
 }
 
+/** What an exit comes to: a trip to [Start], or [None] and why. */
+sealed interface Outcome {
+    data class Start(val leave: PushMessage.Leave) : Outcome
+
+    data class None(val why: Why) : Outcome
+}
+
+/** Why an exit starts no trip, the first that holds in this order. */
+enum class Why {
+    /** A trip is under way already: nothing an exit starts replaces it. */
+    UNDER_WAY,
+
+    /** The position may be inside the place still, or its precision is unknown. */
+    IMPRECISE,
+
+    /** The position is too old to say where the phone is now. */
+    OLD,
+
+    /** The way of the place left is not the one watched then. */
+    NOT_WATCHED,
+
+    /** No train can be caught any longer, or none was read. */
+    NO_TRAIN,
+
+    /** The backend did not answer, or this build has none. */
+    NO_ANSWER,
+}
+
 /**
  * The phone seen out of [place] by its position [at] that time, right to
  * within [accuracy] meters when known. Android looks only now and then, so
@@ -43,19 +71,27 @@ data class Exit(val place: Place, val at: Instant, val accuracy: Float?) {
      * None while a trip is [underWay], which nothing here may replace, nor from
      * a position that may be inside, or too old to say where the phone is now.
      */
-    fun trip(status: Status, departures: Departures, underWay: Boolean, now: Instant): PushMessage.Leave? {
-        val sure = accuracy != null && accuracy <= Place.RADIUS && Duration.between(at, now) <= RECENT
-        if (underWay || !sure || status.watching != place.way || departures.direction != place.way) return null
-        val leg = departures.reminded ?: return null
-        val from = leg.from ?: return null
+    fun trip(status: Status, departures: Departures, underWay: Boolean, now: Instant): Outcome {
+        val why = when {
+            underWay -> Why.UNDER_WAY
+            accuracy == null || accuracy > Place.RADIUS -> Why.IMPRECISE
+            Duration.between(at, now) > RECENT -> Why.OLD
+            status.watching != place.way || departures.direction != place.way -> Why.NOT_WATCHED
+            else -> null
+        }
+        if (why != null) return Outcome.None(why)
+        val leg = departures.reminded ?: return Outcome.None(Why.NO_TRAIN)
+        val from = leg.from ?: return Outcome.None(Why.NO_TRAIN)
         val caught = leg.departures.orEmpty().filter { leg.catchable(it, left) && it.expected > now }
-        val departure = caught.firstOrNull { it.picked } ?: caught.firstOrNull() ?: return null
-        return PushMessage.Leave(
-            PushMessage.Train(leg.line, departure.mission, departure.destination, from, departure.knownBy, departure.expected),
-            leave = left,
-            platform = departure.platform,
-            live = !leg.timetable,
-            until = departure.expected,
+        val departure = caught.firstOrNull { it.picked } ?: caught.firstOrNull() ?: return Outcome.None(Why.NO_TRAIN)
+        return Outcome.Start(
+            PushMessage.Leave(
+                PushMessage.Train(leg.line, departure.mission, departure.destination, from, departure.knownBy, departure.expected),
+                leave = left,
+                platform = departure.platform,
+                live = !leg.timetable,
+                until = departure.expected,
+            ),
         )
     }
 

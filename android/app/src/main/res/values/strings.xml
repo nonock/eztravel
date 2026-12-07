@@ -257,6 +257,17 @@
     <string name="places_always_about">In Permissions, then Location, choose “Allow all the time”: without it, nothing starts</string>
     <string name="places_watched">The places set are watched.</string>
     <string name="places_unwatched">The places set could not be watched. Turn location on, then open this page again.</string>
+    <string name="places_last_exit">Last exit</string>
+    <string name="places_exit_day">%1$s, %2$s</string>
+    <string name="places_exit_seen">Seen out at %1$s (position to within %2$d m), handled at %3$s</string>
+    <string name="places_exit_seen_unsure">Seen out at %1$s (precision unknown), handled at %2$s</string>
+    <string name="places_exit_started">Trip started for the train leaving at %1$s</string>
+    <string name="places_why_under_way">Nothing started: a trip was already under way</string>
+    <string name="places_why_imprecise">Nothing started: the position was not precise enough</string>
+    <string name="places_why_old">Nothing started: the position was over 10 minutes old</string>
+    <string name="places_why_not_watched">Nothing started: this way was not watched then</string>
+    <string name="places_why_no_train">Nothing started: no train could still be caught</string>
+    <string name="places_why_no_answer">Nothing started: the server did not answer</string>
     <string name="settings_on_time">Checks on time</string>
     <string name="settings_on_time_about">Allow “Alarms &amp; reminders”: the phone’s own checks of the server can be up to an hour late without it</string>
     <string name="calendar_holiday">Public holiday</string>

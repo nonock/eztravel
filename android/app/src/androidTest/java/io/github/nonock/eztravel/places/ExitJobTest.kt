@@ -32,6 +32,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -76,15 +77,25 @@ class ExitJobTest {
 
     private val backend = AppBackend.current
     private val start = ExitJob.start
+    private val log = ExitJob.log
+
+    /** Never the phone's own last exit, which the Places page shows. */
+    private val kept = ExitLog(File(context.cacheDir, "exit-job-test.json"))
 
     @Before
-    fun noTrip() = clear()
+    fun noTrip() {
+        kept.file.delete()
+        ExitJob.log = { kept }
+        clear()
+    }
 
     @After
     fun putBack() {
         jobs.cancel(ExitJob.JOB)
         AppBackend.current = backend
         ExitJob.start = start
+        ExitJob.log = log
+        kept.file.delete()
         clear()
     }
 
@@ -118,6 +129,11 @@ class ExitJobTest {
         val expected = PushMessage.Leave(train, out.at.minus(Duration.ofMinutes(2)), "2", live = true, until = departure)
         waitFor("the trip shows") { title() == expected.onTheWay(context.resources).title }
         assertTrue(LiveTrip.underWay(context, now))
+        // Kept for the Places page, with the train's departure.
+        waitFor("the exit is kept") { kept.last() != null }
+        val last = kept.last()!!
+        assertEquals(listOf(out, departure, null), listOf(last.exit, last.train, last.why))
+        assertTrue(last.handled >= now)
     }
 
     @Test
@@ -134,6 +150,7 @@ class ExitJobTest {
         ExitJob.trip(context, out, now)
         assertEquals(0, backend.statusReads.get())
         assertNoTrip()
+        assertEquals(LastExit(out, now, null, Why.UNDER_WAY), kept.last())
     }
 
     @Test
@@ -164,7 +181,16 @@ class ExitJobTest {
     }
 
     @Test
+    fun anExitThatCannotBeKeptStillStartsItsTrip() = runBlocking {
+        AppBackend.current = FakeBackend(status = watching, departures = departures)
+        ExitJob.log = { ExitLog(File(context.cacheDir, "no-such-folder/last-exit.json")) }
+        ExitJob.trip(context, out, now)
+        waitFor("the trip shows") { title() != null }
+    }
+
+    @Test
     fun withNothingToStartOrNoAnswerNoTripStarts() = runBlocking {
+        val whys = mutableListOf<Why?>()
         for (silent in listOf(
             FakeBackend(departures = departures),
             FakeBackend(failing = true),
@@ -172,13 +198,16 @@ class ExitJobTest {
         )) {
             AppBackend.current = silent
             ExitJob.trip(context, out, now)
+            whys += kept.last()?.why
         }
         // A build without a server reads nothing.
         val none = FakeBackend(configured = false, status = watching, departures = departures)
         AppBackend.current = none
         ExitJob.trip(context, out, now)
+        whys += kept.last()?.why
         assertEquals(0, none.statusReads.get())
         assertNoTrip()
+        assertEquals(listOf(Why.NOT_WATCHED, Why.NO_ANSWER, Why.NO_ANSWER, Why.NO_ANSWER), whys)
     }
 
     @Test
@@ -192,6 +221,8 @@ class ExitJobTest {
         waitFor("its answer is no longer waited for") { slow.statusDropped.get() == 1 }
         gate.complete(Unit)
         assertNoTrip()
+        // Not handled: nothing to tell of it.
+        assertNull(kept.last())
     }
 
     @Test

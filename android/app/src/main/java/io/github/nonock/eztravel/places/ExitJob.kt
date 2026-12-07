@@ -52,6 +52,10 @@ class ExitJob : JobService() {
         @Volatile
         var start: suspend (Context, Exit) -> Unit = { context, exit -> trip(context, exit, Instant.now()) }
 
+        /** Where the last exit is kept; tests put another file in its place. */
+        @Volatile
+        var log: (Context) -> ExitLog = ExitLog::of
+
         fun schedule(context: Context, exit: Exit) {
             context.getSystemService(JobScheduler::class.java).schedule(job(context, exit))
         }
@@ -79,21 +83,29 @@ class ExitJob : JobService() {
         /**
          * Starts the trip of [exit] at [now], if there is one to start: see
          * [Exit.trip]. Nothing without an answer from the backend: the app,
-         * once opened, says so.
+         * once opened, says so. Then keeps what the exit came to.
          */
         internal suspend fun trip(context: Context, exit: Exit, now: Instant) {
             val backend = AppBackend.current
-            if (!backend.configured || LiveTrip.underWay(context, now)) return
-            val leave = try {
-                val (status, departures) = backend.status() to backend.departures()
-                // Again: the reminder may have come while they were read.
-                exit.trip(status, departures, LiveTrip.underWay(context, now), now)
-            } catch (_: IOException) {
-                null
-            } catch (_: JSONException) {
-                null
+            val outcome = when {
+                !backend.configured -> Outcome.None(Why.NO_ANSWER)
+                LiveTrip.underWay(context, now) -> Outcome.None(Why.UNDER_WAY)
+                else -> try {
+                    val (status, departures) = backend.status() to backend.departures()
+                    // Again: the reminder may have come while they were read.
+                    exit.trip(status, departures, LiveTrip.underWay(context, now), now)
+                } catch (_: IOException) {
+                    Outcome.None(Why.NO_ANSWER)
+                } catch (_: JSONException) {
+                    Outcome.None(Why.NO_ANSWER)
+                }
             }
-            leave?.let { LiveTrip.leave(context, it, now) }
+            if (outcome is Outcome.Start) LiveTrip.leave(context, outcome.leave, now)
+            try {
+                log(context).keep(LastExit.of(exit, now, outcome))
+            } catch (_: IOException) {
+                // Only the Places page misses it.
+            }
         }
     }
 }
