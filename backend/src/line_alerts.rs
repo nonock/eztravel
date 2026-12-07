@@ -157,7 +157,7 @@ impl LineAlerts {
     }
 
     fn shape(&self, now: Timestamp, disruptions: &[Disruption]) -> Vec<LineView> {
-        let local = now.to_zoned(self.time_zone.clone()).datetime();
+        let local = now.to_zoned_datetime(self.time_zone.clone()).datetime();
         let routes = self
             .routes
             .lock()
@@ -214,7 +214,7 @@ impl LineAlerts {
 
     fn instant(&self, local: DateTime) -> Timestamp {
         local
-            .to_zoned(self.time_zone.clone())
+            .to_zoned_datetime(self.time_zone.clone())
             .expect("a network local time is within range")
             .timestamp()
     }

@@ -487,7 +487,7 @@ struct Cache {
 impl Cache {
     /// Whether stops may be read on demand: not when the day's quota runs low.
     fn may_read(&self, now: Timestamp) -> bool {
-        let today = now.to_zoned(TimeZone::UTC).date();
+        let today = now.to_zoned_datetime(TimeZone::UTC).date();
         !self
             .quota
             .is_some_and(|(day, left)| day == today && left < RESERVE)
@@ -531,7 +531,10 @@ impl NextDepartures {
 
     /// The way shown at `now`, and its legs.
     fn shown(&self, now: Timestamp) -> (Direction, &[Leg]) {
-        let direction = shown_direction(now.to_zoned(self.time_zone.clone()).time(), &self.windows);
+        let direction = shown_direction(
+            now.to_zoned_datetime(self.time_zone.clone()).time(),
+            &self.windows,
+        );
         (direction, self.legs(direction))
     }
 
@@ -577,7 +580,7 @@ impl NextDepartures {
         windows: &WatchWindows,
     ) -> View {
         let (direction, legs) = self.shown(now);
-        let local = now.to_zoned(self.time_zone.clone());
+        let local = now.to_zoned_datetime(self.time_zone.clone());
         let has_backups = self
             .backups
             .iter()
@@ -612,7 +615,7 @@ impl NextDepartures {
             .map(|time| {
                 today
                     .to_datetime(time)
-                    .to_zoned(self.time_zone.clone())
+                    .to_zoned_datetime(self.time_zone.clone())
                     .expect("a day's local time is within range")
                     .timestamp()
             });
@@ -744,7 +747,7 @@ impl NextDepartures {
         let trains = match fresh {
             Some(trains) => trains,
             None => {
-                let local = |at: Timestamp| at.to_zoned(self.time_zone.clone()).datetime();
+                let local = |at: Timestamp| at.to_zoned_datetime(self.time_zone.clone()).datetime();
                 let span = (local(now), local(now + TIMETABLE_SPAN));
                 let trains = self
                     .prim
@@ -772,7 +775,7 @@ impl NextDepartures {
             }
         };
         let at = |time: DateTime| {
-            time.to_zoned(self.time_zone.clone())
+            time.to_zoned_datetime(self.time_zone.clone())
                 .expect("a day's local time is within range")
                 .timestamp()
         };
@@ -806,10 +809,10 @@ impl NextDepartures {
         direction: Direction,
         windows: &WatchWindows,
     ) -> Timestamp {
-        now.to_zoned(self.time_zone.clone())
+        now.to_zoned_datetime(self.time_zone.clone())
             .date()
             .to_datetime(windows.of(direction).end)
-            .to_zoned(self.time_zone.clone())
+            .to_zoned_datetime(self.time_zone.clone())
             .expect("a day's local time is within range")
             .timestamp()
     }
@@ -867,7 +870,7 @@ impl NextDepartures {
         let leave = departure.expected - SignedDuration::from_mins(i64::from(reach));
         check_pick(now, leave, direction, &self.time_zone, calendar, windows)?;
         Ok(Pick {
-            day: leave.to_zoned(self.time_zone.clone()).date(),
+            day: leave.to_zoned_datetime(self.time_zone.clone()).date(),
             direction,
             journey: journey.to_string(),
             leave,
@@ -939,7 +942,7 @@ impl NextDepartures {
     ) -> Result<Vec<Visit>, PrimError> {
         let answer = self.prim.stop_visits(stop).await?;
         if let Some(left) = answer.remaining {
-            cache.quota = Some((now.to_zoned(TimeZone::UTC).date(), left));
+            cache.quota = Some((now.to_zoned_datetime(TimeZone::UTC).date(), left));
         }
         cache
             .stops

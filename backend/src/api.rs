@@ -1167,7 +1167,7 @@ mod tests {
     }
 
     /// When the next window opens, as `GET /status` says, in Paris.
-    async fn next_watch(api: &Api) -> jiff::Zoned {
+    async fn next_watch(api: &Api) -> jiff::ZonedDateTime {
         let (_, body) = api.authorized(Method::GET, "/status", None).await;
         let status: serde_json::Value = serde_json::from_str(&body).unwrap();
         let next: Timestamp = status["next"].as_str().unwrap().parse().unwrap();
