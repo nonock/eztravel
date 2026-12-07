@@ -304,7 +304,7 @@ pub fn phase(
     calendar: &Calendar,
     windows: &WatchWindows,
 ) -> Option<(Direction, Phase)> {
-    let local = now.to_zoned(tz.clone());
+    let local = now.to_zoned_datetime(tz.clone());
     if !calendar.is_office_day(local.date()) {
         return None;
     }
@@ -346,7 +346,7 @@ impl Schedule {
 
     /// The local date at `now`.
     pub fn today(&self, now: Timestamp) -> Date {
-        now.to_zoned(self.time_zone.clone()).date()
+        now.to_zoned_datetime(self.time_zone.clone()).date()
     }
 }
 
@@ -360,14 +360,14 @@ pub fn next_window(
     calendar: &Calendar,
     windows: &WatchWindows,
 ) -> Option<Timestamp> {
-    let today = now.to_zoned(tz.clone()).date();
+    let today = now.to_zoned_datetime(tz.clone()).date();
     let mut starts = [windows.outbound.start, windows.inbound.start];
     starts.sort();
     (0..LOOKAHEAD_DAYS)
         .map(|offset| today + offset.days())
         .filter(|day| calendar.is_office_day(*day))
         .flat_map(|day| starts.map(|start| day.to_datetime(start)))
-        .filter_map(|start| start.to_zoned(tz.clone()).ok())
+        .filter_map(|start| start.to_zoned_datetime(tz.clone()).ok())
         .map(|start| start.timestamp())
         .find(|start| *start > now)
 }

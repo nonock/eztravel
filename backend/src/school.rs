@@ -58,8 +58,11 @@ pub fn parse(json: &str, time_zone: &TimeZone) -> Result<Vec<Holiday>, String> {
         .into_iter()
         .filter(|record| record.population.as_deref() != Some("Enseignants"))
         .map(|record| {
-            let first = record.start_date.to_zoned(time_zone.clone()).date();
-            let resume = record.end_date.to_zoned(time_zone.clone()).date();
+            let first = record
+                .start_date
+                .to_zoned_datetime(time_zone.clone())
+                .date();
+            let resume = record.end_date.to_zoned_datetime(time_zone.clone()).date();
             Holiday {
                 name: record.description,
                 first,
@@ -116,7 +119,10 @@ impl SchoolHolidays {
         let Some(zone) = &self.zone else {
             return true;
         };
-        let month = now.to_zoned(self.time_zone.clone()).date().first_of_month();
+        let month = now
+            .to_zoned_datetime(self.time_zone.clone())
+            .date()
+            .first_of_month();
         let filter = format!(
             r#"zones = "{}" and location = "{}" and end_date >= "{month}""#,
             zone.zone, zone.location

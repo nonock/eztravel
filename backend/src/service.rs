@@ -239,7 +239,7 @@ impl Service {
     pub fn describe(&self, now: Timestamp) -> String {
         let profile = self.store.profile();
         let time_zone = self.config.time_zone();
-        let today = now.to_zoned(time_zone.clone()).date();
+        let today = now.to_zoned_datetime(time_zone.clone()).date();
         let direction = watched_direction(
             now,
             &time_zone,
@@ -248,7 +248,8 @@ impl Service {
         );
         format!(
             "local time {}, watching {direction:?}, {} day(s) set, {} device(s)",
-            now.to_zoned(time_zone).strftime("%A %Y-%m-%d %H:%M %Z"),
+            now.to_zoned_datetime(time_zone)
+                .strftime("%A %Y-%m-%d %H:%M %Z"),
             profile.days.len(),
             profile.devices.len()
         )
@@ -258,7 +259,7 @@ impl Service {
         // A copy: no lock is held while PRIM and Firebase are called.
         let profile = self.store.profile();
         let time_zone = self.config.time_zone();
-        let local = now.to_zoned(time_zone.clone()).datetime();
+        let local = now.to_zoned_datetime(time_zone.clone()).datetime();
         let calendar = profile.calendar(&self.config.calendar);
         let windows = profile.windows(&self.config.windows, local.date());
         let followed = phase(now, &time_zone, &calendar, &windows);
@@ -529,7 +530,7 @@ impl Service {
                     from: from.clone(),
                     aimed: train
                         .aimed
-                        .to_zoned(self.config.time_zone())
+                        .to_zoned_datetime(self.config.time_zone())
                         .expect("a day's local time is within range")
                         .timestamp(),
                     mission: train.mission,
@@ -575,7 +576,7 @@ impl Service {
                 local
                     .date()
                     .to_datetime(usual)
-                    .to_zoned(self.config.time_zone())
+                    .to_zoned_datetime(self.config.time_zone())
                     .expect("a day's local time is within range")
                     .timestamp()
                     - reach,
@@ -635,7 +636,7 @@ impl Service {
             local
                 .date()
                 .to_datetime(time)
-                .to_zoned(self.config.time_zone())
+                .to_zoned_datetime(self.config.time_zone())
                 .expect("a day's local time is within range")
                 .timestamp()
         };

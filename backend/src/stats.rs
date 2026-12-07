@@ -207,7 +207,7 @@ pub fn stats(
                 let weekday = ended.day.weekday().to_monday_one_offset();
                 let mut counted = vec![weekdays.entry(weekday).or_default()];
                 if ended.day >= timetable {
-                    let time = ended.train.aimed.to_zoned(tz.clone()).time();
+                    let time = ended.train.aimed.to_zoned_datetime(tz.clone()).time();
                     counted.push(slots.entry(time).or_default());
                 }
                 for (count, seen) in counted {
@@ -233,7 +233,7 @@ pub fn stats(
                     let from = day
                         .day
                         .to_datetime(time)
-                        .to_zoned(tz.clone())
+                        .to_zoned_datetime(tz.clone())
                         .expect("a day's local time is within range")
                         .timestamp();
                     let first =
@@ -312,7 +312,7 @@ pub fn annotate(view: &mut View, stats: &Stats, tz: &TimeZone) {
             let Some(aimed) = departure.aimed else {
                 continue;
             };
-            let time = aimed.to_zoned(tz.clone()).time();
+            let time = aimed.to_zoned_datetime(tz.clone()).time();
             departure.record = way
                 .times
                 .iter()
@@ -341,7 +341,7 @@ fn timetable_start(day: Date) -> Date {
 
 /// The days each line was told disrupted, and the alerts, in `history`.
 fn disruptions(history: &[Entry], labels: &[LineLabel], tz: &TimeZone) -> Disruptions {
-    let day = |at: Timestamp| at.to_zoned(tz.clone()).date();
+    let day = |at: Timestamp| at.to_zoned_datetime(tz.clone()).date();
     // By the line's place among those described, then its name: its mode as sent, its days and alerts.
     let mut lines: BTreeMap<(usize, String), (String, BTreeSet<Date>, usize)> = BTreeMap::new();
     for entry in history {

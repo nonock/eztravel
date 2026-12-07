@@ -96,7 +96,7 @@ pub fn check_pick(
     if leave < now {
         return Err(Refusal::TooLate);
     }
-    let local = leave.to_zoned(tz.clone());
+    let local = leave.to_zoned_datetime(tz.clone());
     if !calendar.is_office_day(local.date()) {
         return Err(Refusal::NotOfficeDay);
     }
