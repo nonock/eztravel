@@ -166,7 +166,8 @@ class LiveTripTest {
         val cancelled = PushMessage.TrainCancelled(train, PushMessage.Reason.MISSING, leave.until)
         Notifier.show(context, cancelled, now)
         waitFor("the trip ends") { trip() == null }
-        assertNotNull(manager.activeNotifications.singleOrNull { it.tag == cancelled.tag })
+        // Posted after the trip ends, and shown a moment later.
+        waitFor("the cancellation shows") { manager.activeNotifications.count { it.tag == cancelled.tag } == 1 }
         assertFalse(alarmSet())
     }
 
