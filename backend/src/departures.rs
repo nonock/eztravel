@@ -146,9 +146,13 @@ struct Framed {
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct Call {
+    #[serde(default, deserialize_with = "time")]
     aimed_departure_time: Option<Timestamp>,
+    #[serde(default, deserialize_with = "time")]
     expected_departure_time: Option<Timestamp>,
+    #[serde(default, deserialize_with = "time")]
     aimed_arrival_time: Option<Timestamp>,
+    #[serde(default, deserialize_with = "time")]
     expected_arrival_time: Option<Timestamp>,
     #[serde(default)]
     departure_status: String,
@@ -156,6 +160,15 @@ struct Call {
     arrival_status: String,
     departure_platform_name: Option<Text>,
     arrival_platform_name: Option<Text>,
+}
+
+/// A time of a call. A time the call lacks, such as the departure of a train
+/// ending at the stop, can be left out, null or an empty string.
+fn time<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Timestamp>, D::Error> {
+    match Option::<String>::deserialize(deserializer)?.as_deref() {
+        None | Some("") => Ok(None),
+        Some(text) => text.parse().map(Some).map_err(serde::de::Error::custom),
+    }
 }
 
 /// SIRI Lite wraps most strings.
@@ -2246,6 +2259,54 @@ outbound = \"07:30\"
         let empty = json!({ "Siri": { "ServiceDelivery": { "StopMonitoringDelivery": [{ "Status": "true" }] } } });
         assert_eq!(parse(&serde_json::to_vec(&empty).unwrap()).unwrap(), []);
         assert!(parse(b"<html>").is_err());
+    }
+
+    #[test]
+    fn an_empty_time_is_no_time() {
+        let times = |call: Value| {
+            let body = siri(vec![train("j1", "06:00:00", "PALO", "Gare Centrale", call)]);
+            parse(&serde_json::to_vec(&body).unwrap()).map(|visits| {
+                let visit = &visits[0];
+                (
+                    visit.aimed_departure,
+                    visit.expected_departure,
+                    visit.aimed_arrival,
+                    visit.expected_arrival,
+                )
+            })
+        };
+        // A train ending at the stop: its departure times are empty strings.
+        assert_eq!(
+            times(json!({
+                "AimedArrivalTime": at("07:00:00").to_string(),
+                "ExpectedArrivalTime": at("07:02:00").to_string(),
+                "AimedDepartureTime": "",
+                "ExpectedDepartureTime": "",
+                "ArrivalStatus": "delayed"
+            }))
+            .unwrap(),
+            (None, None, Some(at("07:00:00")), Some(at("07:02:00")))
+        );
+        // A train starting there: its arrival times are.
+        assert_eq!(
+            times(json!({
+                "AimedDepartureTime": at("07:10:00").to_string(),
+                "ExpectedDepartureTime": at("07:10:00").to_string(),
+                "AimedArrivalTime": "",
+                "ExpectedArrivalTime": "",
+                "DepartureStatus": "onTime"
+            }))
+            .unwrap(),
+            (Some(at("07:10:00")), Some(at("07:10:00")), None, None)
+        );
+        // Null is no time either.
+        assert_eq!(
+            times(json!({ "AimedDepartureTime": null, "ExpectedDepartureTime": null })).unwrap(),
+            (None, None, None, None)
+        );
+        // Anything else that is not a time still fails the whole answer.
+        assert!(times(json!({ "ExpectedDepartureTime": "soon" })).is_err());
+        assert!(times(json!({ "ExpectedDepartureTime": 7 })).is_err());
     }
 
     #[test]
