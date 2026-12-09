@@ -88,6 +88,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    // Going out of home or work, told with the app closed.
+    implementation(libs.play.services.location)
     // Firebase pulls an old Fragment that breaks registerForActivityResult.
     implementation(libs.androidx.fragment)
     testImplementation(libs.junit)
